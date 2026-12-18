@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-sakura-canvas: #FCFAF9;
+  --color-sakura-surface: #FFFFFF;
+  --color-sakura-blush: #F7F1F0;
+  --color-sakura-petal: #F9ECF0;
+  --color-sakura-border: #ECE3E2;
+  --color-sakura-border-strong: #DCD0CE;
+  --color-sakura-ink: #1F1C1D;
+  --color-sakura-muted: #665D5F;
+  --color-sakura-accent: #B34563;
+  --color-sakura-accent-hover: #973550;
+  --color-sakura-soft: #DF9BAE;
+  --color-sakura-completed: #1B6B4F;
+  --color-sakura-pending: #935D0D;
+  --color-sakura-cancelled: #A13542;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-sakura-canvas);
+    color: var(--color-sakura-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-sakura-accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sakura Design Agency",
+  "description": "Private owner-only sales, service catalogue, and revenue management web application for Sakura Design Agency in Karachi, Pakistan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
