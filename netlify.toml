@@ -1,7 +1,6 @@
 [build]
   command = "npm run build"
-  publish = "dist"
-
+publish = "Sakura-App-main/dist"
 [[redirects]]
   from = "/*"
   to = "/index.html"
