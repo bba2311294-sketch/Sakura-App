@@ -1,3 +1,4 @@
+import { supabase } from './supabase';
 import type {
   AnalyticsResponse,
   AuthStatus,
@@ -9,6 +10,8 @@ import type {
   Service,
   ServiceInput,
 } from '../types/domain';
+
+const TIMEZONE = 'Asia/Karachi';
 
 let inMemoryToken: string | null = null;
 let onUnauthorizedHandler: (() => void) | null = null;
@@ -33,43 +36,6 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (inMemoryToken) {
-    headers.set('Authorization', `Bearer ${inMemoryToken}`);
-  }
-  if (typeof options.body === 'string' && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(path, { ...options, headers });
-  } catch {
-    throw new ApiError('Unable to reach the server. Please check your connection and try again.', 0);
-  }
-
-  if (response.status === 401 && path !== '/api/auth/login' && path !== '/api/auth/setup') {
-    inMemoryToken = null;
-    if (onUnauthorizedHandler) {
-      onUnauthorizedHandler();
-    }
-  }
-
-  if (!response.ok) {
-    let message = 'Something went wrong. Please try again.';
-    try {
-      const payload = (await response.json()) as { error?: string };
-      if (payload?.error) message = payload.error;
-    } catch {
-      // Keep fallback message
-    }
-    throw new ApiError(message, response.status);
-  }
-
-  return (await response.json()) as T;
-}
-
 export interface FilterQueryParams {
   preset: DatePreset;
   from?: string;
@@ -79,52 +45,104 @@ export interface FilterQueryParams {
   search?: string;
 }
 
-function toQueryString(params: FilterQueryParams): string {
-  const sp = new URLSearchParams();
-  sp.set('preset', params.preset);
-  if (params.preset === 'custom') {
-    if (params.from) sp.set('from', params.from);
-    if (params.to) sp.set('to', params.to);
-  }
-  if (params.serviceId && params.serviceId !== 'all') {
-    sp.set('serviceId', params.serviceId);
-  }
-  if (params.status && params.status !== 'all') {
-    sp.set('status', params.status);
-  }
-  if (params.search && params.search.trim()) {
-    sp.set('search', params.search.trim());
-  }
-  return sp.toString();
+function getTodayPKT(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
-async function downloadAuthenticatedFile(path: string, fallbackName: string): Promise<void> {
-  const headers = new Headers();
-  if (inMemoryToken) {
-    headers.set('Authorization', `Bearer ${inMemoryToken}`);
+function getDateRange(params: Pick<FilterQueryParams, 'preset' | 'from' | 'to'>): {
+  from?: string;
+  to?: string;
+} {
+  const today = getTodayPKT();
+  const [y, m, d] = today.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+
+  const fmt = (date: Date) => date.toISOString().slice(0, 10);
+
+  switch (params.preset) {
+    case 'today':
+      return { from: today, to: today };
+    case 'last7': {
+      const start = new Date(dt);
+      start.setUTCDate(start.getUTCDate() - 6);
+      return { from: fmt(start), to: today };
+    }
+    case 'last30': {
+      const start = new Date(dt);
+      start.setUTCDate(start.getUTCDate() - 29);
+      return { from: fmt(start), to: today };
+    }
+    case 'thisMonth': {
+      const start = new Date(Date.UTC(y, m - 1, 1));
+      return { from: fmt(start), to: today };
+    }
+    case 'lastMonth': {
+      const start = new Date(Date.UTC(y, m - 2, 1));
+      const end = new Date(Date.UTC(y, m - 1, 0));
+      return { from: fmt(start), to: fmt(end) };
+    }
+    case 'custom':
+      return { from: params.from, to: params.to };
+    case 'all':
+    default:
+      return {};
   }
-  const response = await fetch(path, { headers });
-  if (response.status === 401) {
+}
+
+function handleAuthError(error: { message?: string; status?: number } | null) {
+  if (!error) return;
+  if (error.status === 401) {
     inMemoryToken = null;
     if (onUnauthorizedHandler) onUnauthorizedHandler();
-    throw new ApiError('Session expired. Please sign in again.', 401);
   }
-  if (!response.ok) {
-    let msg = 'Export failed. Please try again.';
-    try {
-      const data = (await response.json()) as { error?: string };
-      if (data?.error) msg = data.error;
-    } catch {
-      // Ignore
-    }
-    throw new ApiError(msg, response.status);
-  }
+  throw new ApiError(error.message || 'Database error. Please try again.', error.status || 400);
+}
 
-  const blob = await response.blob();
-  const disposition = response.headers.get('Content-Disposition') ?? '';
-  const match = disposition.match(/filename="([^"]+)"/);
-  const filename = match?.[1] ?? fallbackName;
+function mapService(row: any): Service {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description ?? '',
+    currentPrice: Number(row.current_price),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  } as Service;
+}
 
+function mapSale(row: any): Sale {
+  const items = (row.sale_items ?? []).map((item: any) => ({
+    id: item.id,
+    serviceId: item.service_id,
+    serviceName: item.service_name_snapshot,
+    unitPrice: Number(item.unit_price),
+    quantity: Number(item.quantity),
+    lineTotal: Number(item.line_total),
+  }));
+
+  return {
+    id: row.id,
+    saleNumber: row.sale_number,
+    saleDate: row.sale_date,
+    status: row.status,
+    subtotalAmount: Number(row.subtotal_amount),
+    discountAmount: Number(row.discount_amount),
+    totalAmount: Number(row.total_amount),
+    notes: row.notes ?? '',
+    clientRequestId: row.client_request_id ?? undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    items,
+  } as Sale;
+}
+
+function triggerDownload(content: string, filename: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -135,67 +153,355 @@ async function downloadAuthenticatedFile(path: string, fallbackName: string): Pr
   URL.revokeObjectURL(url);
 }
 
+function escapeCsv(val: unknown): string {
+  const s = String(val ?? '');
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
 export const api = {
-  getAuthStatus: () => request<AuthStatus & { timezone: string; today: string }>('/api/auth/status'),
+  getAuthStatus: async (): Promise<AuthStatus & { timezone: string; today: string }> => {
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.access_token) {
+      inMemoryToken = data.session.access_token;
+    }
+    return {
+      isConfigured: true,
+      hasOwner: true,
+      isAuthenticated: Boolean(data.session),
+      timezone: TIMEZONE,
+      today: getTodayPKT(),
+    } as AuthStatus & { timezone: string; today: string };
+  },
 
-  setupOwner: (email: string, password: string) =>
-    request<{ token: string; user: AuthUser }>('/api/auth/setup', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    }),
+  setupOwner: async (email: string, password: string): Promise<{ token: string; user: AuthUser }> => {
+    return api.login(email, password);
+  },
 
-  login: (email: string, password: string) =>
-    request<{ token: string; user: AuthUser }>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    }),
+  login: async (email: string, password: string): Promise<{ token: string; user: AuthUser }> => {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.session || !data.user) {
+      throw new ApiError(error?.message || 'Invalid email or password.', 401);
+    }
+    inMemoryToken = data.session.access_token;
+    return {
+      token: data.session.access_token,
+      user: {
+        id: data.user.id,
+        email: data.user.email || email,
+        role: 'owner',
+      } as AuthUser,
+    };
+  },
 
-  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  logout: async (): Promise<{ ok: boolean }> => {
+    await supabase.auth.signOut();
+    inMemoryToken = null;
+    return { ok: true };
+  },
 
-  getMe: () => request<{ user: AuthUser; timezone: string; today: string }>('/api/auth/me'),
+  getMe: async (): Promise<{ user: AuthUser; timezone: string; today: string }> => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      inMemoryToken = null;
+      if (onUnauthorizedHandler) onUnauthorizedHandler();
+      throw new ApiError('Session expired. Please sign in again.', 401);
+    }
+    return {
+      user: {
+        id: data.user.id,
+        email: data.user.email || '',
+        role: 'owner',
+      } as AuthUser,
+      timezone: TIMEZONE,
+      today: getTodayPKT(),
+    };
+  },
 
-  getServices: () => request<{ services: Service[] }>('/api/services'),
+  getServices: async (): Promise<{ services: Service[] }> => {
+    const { data, error } = await supabase
+      .from('services')
+      .select('*')
+      .order('name', { ascending: true });
+    if (error) handleAuthError(error);
+    return { services: (data ?? []).map(mapService) };
+  },
 
-  createService: (payload: ServiceInput) =>
-    request<{ service: Service }>('/api/services', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  createService: async (payload: ServiceInput): Promise<{ service: Service }> => {
+    const anyPayload = payload as any;
+    const { data, error } = await supabase
+      .from('services')
+      .insert({
+        name: anyPayload.name,
+        description: anyPayload.description ?? '',
+        current_price: Number(anyPayload.currentPrice ?? anyPayload.current_price ?? 0),
+        is_active: anyPayload.isActive ?? anyPayload.is_active ?? true,
+      })
+      .select()
+      .single();
+    if (error) handleAuthError(error);
+    return { service: mapService(data) };
+  },
 
-  updateService: (id: string, payload: Partial<ServiceInput>) =>
-    request<{ service: Service }>(`/api/services/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
+  updateService: async (id: string, payload: Partial<ServiceInput>): Promise<{ service: Service }> => {
+    const anyPayload = payload as any;
+    const updates: Record<string, unknown> = {};
+    if (anyPayload.name !== undefined) updates.name = anyPayload.name;
+    if (anyPayload.description !== undefined) updates.description = anyPayload.description;
+    if (anyPayload.currentPrice !== undefined) updates.current_price = Number(anyPayload.currentPrice);
+    if (anyPayload.current_price !== undefined) updates.current_price = Number(anyPayload.current_price);
+    if (anyPayload.isActive !== undefined) updates.is_active = Boolean(anyPayload.isActive);
+    if (anyPayload.is_active !== undefined) updates.is_active = Boolean(anyPayload.is_active);
 
-  getSales: (params: FilterQueryParams) =>
-    request<{ sales: Sale[] }>(`/api/sales?${toQueryString(params)}`),
+    const { data, error } = await supabase
+      .from('services')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) handleAuthError(error);
+    return { service: mapService(data) };
+  },
 
-  createSale: (payload: SaleInput) =>
-    request<{ sale: Sale; duplicatePrevented?: boolean }>('/api/sales', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  getSales: async (params: FilterQueryParams): Promise<{ sales: Sale[] }> => {
+    const range = getDateRange(params);
+    let query = supabase
+      .from('sales')
+      .select('*, sale_items(*)')
+      .order('sale_date', { ascending: false })
+      .order('created_at', { ascending: false });
 
-  updateSale: (id: string, payload: SaleInput) =>
-    request<{ sale: Sale }>(`/api/sales/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
+    if (range.from) query = query.gte('sale_date', range.from);
+    if (range.to) query = query.lte('sale_date', range.to);
+    if (params.status && params.status !== 'all') query = query.eq('status', params.status);
 
-  deleteSale: (id: string) =>
-    request<{ ok: boolean }>(`/api/sales/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
+    const { data, error } = await query;
+    if (error) handleAuthError(error);
 
-  getAnalytics: (params: Omit<FilterQueryParams, 'status' | 'search'>) =>
-    request<AnalyticsResponse>(`/api/analytics?${toQueryString(params)}`),
+    let sales = (data ?? []).map(mapSale);
 
-  exportSalesCsv: (params: FilterQueryParams) =>
-    downloadAuthenticatedFile(`/api/sales/export?${toQueryString(params)}`, 'sakura-sales.csv'),
+    if (params.serviceId && params.serviceId !== 'all') {
+      sales = sales.filter((s: any) =>
+        (s.items ?? []).some((i: any) => i.serviceId === params.serviceId)
+      );
+    }
 
-  exportReportCsv: (params: Omit<FilterQueryParams, 'status' | 'search'>) =>
-    downloadAuthenticatedFile(`/api/reports/export?${toQueryString(params)}`, 'sakura-report.csv'),
+    if (params.search && params.search.trim()) {
+      const q = params.search.trim().toLowerCase();
+      sales = sales.filter((s: any) => {
+        const inNumber = (s.saleNumber ?? '').toLowerCase().includes(q);
+        const inNotes = (s.notes ?? '').toLowerCase().includes(q);
+        const inItems = (s.items ?? []).some((i: any) =>
+          (i.serviceName ?? '').toLowerCase().includes(q)
+        );
+        return inNumber || inNotes || inItems;
+      });
+    }
 
-  downloadBackup: () => downloadAuthenticatedFile('/api/backup', 'sakura-backup.json'),
+    return { sales };
+  },
+
+  createSale: async (
+    payload: SaleInput
+  ): Promise<{ sale: Sale; duplicatePrevented?: boolean }> => {
+    const p = payload as any;
+    const rawItems: any[] = p.items ?? [];
+
+    const serviceIds = rawItems.map((i) => i.serviceId ?? i.service_id);
+    const { data: svcRows, error: svcErr } = await supabase
+      .from('services')
+      .select('*')
+      .in('id', serviceIds);
+    if (svcErr) handleAuthError(svcErr);
+    const svcMap = new Map((svcRows ?? []).map((s: any) => [s.id, s]));
+
+    const computedItems = rawItems.map((i) => {
+      const serviceId = i.serviceId ?? i.service_id;
+      const svc = svcMap.get(serviceId);
+      const unitPrice = Number(i.unitPrice ?? i.unit_price ?? svc?.current_price ?? 0);
+      const quantity = Number(i.quantity ?? 1);
+      const lineTotal = Math.round(unitPrice * quantity * 100) / 100;
+      return {
+        service_id: serviceId,
+        service_name_snapshot: i.serviceName ?? svc?.name ?? 'Design Service',
+        unit_price: unitPrice,
+        quantity,
+        line_total: lineTotal,
+      };
+    });
+
+    const subtotal = Math.round(
+      computedItems.reduce((sum, i) => sum + i.line_total, 0) * 100
+    ) / 100;
+    const discount = Math.min(subtotal, Math.max(0, Number(p.discountAmount ?? p.discount_amount ?? 0)));
+    const total = Math.round((subtotal - discount) * 100) / 100;
+
+    const saleNumber = `SAK-${Date.now().toString().slice(-6)}`;
+    const { data: saleRow, error: saleErr } = await supabase
+      .from('sales')
+      .insert({
+        sale_number: saleNumber,
+        sale_date: p.saleDate ?? p.sale_date ?? getTodayPKT(),
+        status: p.status ?? 'Completed',
+        subtotal_amount: subtotal,
+        discount_amount: discount,
+        total_amount: total,
+        notes: p.notes ?? '',
+        client_request_id: p.clientRequestId ?? p.client_request_id ?? null,
+      })
+      .select()
+      .single();
+
+    if (saleErr) {
+      if (saleErr.code === '23505' && (p.clientRequestId || p.client_request_id)) {
+        const { data: existing } = await supabase
+          .from('sales')
+          .select('*, sale_items(*)')
+          .eq('client_request_id', p.clientRequestId ?? p.client_request_id)
+          .single();
+        if (existing) {
+          return { sale: mapSale(existing), duplicatePrevented: true };
+        }
+      }
+      handleAuthError(saleErr);
+    }
+
+    const itemsToInsert = computedItems.map((ci) => ({ ...ci, sale_id: saleRow.id }));
+    const { data: insertedItems, error: itemsErr } = await supabase
+      .from('sale_items')
+      .insert(itemsToInsert)
+      .select();
+    if (itemsErr) handleAuthError(itemsErr);
+
+    return { sale: mapSale({ ...saleRow, sale_items: insertedItems ?? [] }) };
+  },
+
+  updateSale: async (id: string, payload: SaleInput): Promise<{ sale: Sale }> => {
+    const p = payload as any;
+    const rawItems: any[] = p.items ?? [];
+
+    const serviceIds = rawItems.map((i) => i.serviceId ?? i.service_id);
+    const { data: svcRows } = await supabase.from('services').select('*').in('id', serviceIds);
+    const svcMap = new Map((svcRows ?? []).map((s: any) => [s.id, s]));
+
+    const computedItems = rawItems.map((i) => {
+      const serviceId = i.serviceId ?? i.service_id;
+      const svc = svcMap.get(serviceId);
+      const unitPrice = Number(i.unitPrice ?? i.unit_price ?? svc?.current_price ?? 0);
+      const quantity = Number(i.quantity ?? 1);
+      const lineTotal = Math.round(unitPrice * quantity * 100) / 100;
+      return {
+        sale_id: id,
+        service_id: serviceId,
+        service_name_snapshot: i.serviceName ?? svc?.name ?? 'Design Service',
+        unit_price: unitPrice,
+        quantity,
+        line_total: lineTotal,
+      };
+    });
+
+    const subtotal = Math.round(
+      computedItems.reduce((sum, i) => sum + i.line_total, 0) * 100
+    ) / 100;
+    const discount = Math.min(subtotal, Math.max(0, Number(p.discountAmount ?? p.discount_amount ?? 0)));
+    const total = Math.round((subtotal - discount) * 100) / 100;
+
+    const { data: saleRow, error: saleErr } = await supabase
+      .from('sales')
+      .update({
+        sale_date: p.saleDate ?? p.sale_date,
+        status: p.status,
+        subtotal_amount: subtotal,
+        discount_amount: discount,
+        total_amount: total,
+        notes: p.notes ?? '',
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (saleErr) handleAuthError(saleErr);
+
+    await supabase.from('sale_items').delete().eq('sale_id', id);
+    const { data: insertedItems, error: itemsErr } = await supabase
+      .from('sale_items')
+      .insert(computedItems)
+      .select();
+    if (itemsErr) handleAuthError(itemsErr);
+
+    return { sale: mapSale({ ...saleRow, sale_items: insertedItems ?? [] }) };
+  },
+
+  deleteSale: async (id: string): Promise<{ ok: boolean }> => {
+    const { error } = await supabase.from('sales').delete().eq('id', id);
+    if (error) handleAuthError(error);
+    return { ok: true };
+  },
+
+  getAnalytics: async (
+    params: Omit<FilterQueryParams, 'status' | 'search'>
+  ): Promise<AnalyticsResponse> => {
+    const { sales } = await api.getSales({ ...params, status: 'Completed' });
+    const totalRevenue = sales.reduce((sum: number, s: any) => sum + (s.totalAmount || 0), 0);
+    const totalSales = sales.length;
+    const averageOrderValue = totalSales > 0 ? Math.round((totalRevenue / totalSales) * 100) / 100 : 0;
+
+    const byDate = new Map<string, { date: string; revenue: number; count: number }>();
+    const byService = new Map<string, { serviceId: string; serviceName: string; revenue: number; quantity: number }>();
+
+    for (const s of sales as any[]) {
+      const d = byDate.get(s.saleDate) ?? { date: s.saleDate, revenue: 0, count: 0 };
+      d.revenue += s.totalAmount;
+      d.count += 1;
+      byDate.set(s.saleDate, d);
+
+      for (const item of s.items ?? []) {
+        const svc = byService.get(item.serviceId) ?? {
+          serviceId: item.serviceId,
+          serviceName: item.serviceName,
+          revenue: 0,
+          quantity: 0,
+        };
+        svc.revenue += item.lineTotal;
+        svc.quantity += item.quantity;
+        byService.set(item.serviceId, svc);
+      }
+    }
+
+    return {
+      totalRevenue,
+      totalSales,
+      averageOrderValue,
+      dailySeries: Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date)),
+      serviceBreakdown: Array.from(byService.values()).sort((a, b) => b.revenue - a.revenue),
+    } as unknown as AnalyticsResponse;
+  },
+
+  exportSalesCsv: async (params: FilterQueryParams): Promise<void> => {
+    const { sales } = await api.getSales(params);
+    const header = ['Sale Number', 'Date', 'Status', 'Subtotal (PKR)', 'Discount (PKR)', 'Total (PKR)', 'Notes'];
+    const rows = (sales as any[]).map((s) =>
+      [s.saleNumber, s.saleDate, s.status, s.subtotalAmount, s.discountAmount, s.totalAmount, s.notes]
+        .map(escapeCsv)
+        .join(',')
+    );
+    triggerDownload([header.join(','), ...rows].join('\n'), 'sakura-sales.csv', 'text/csv;charset=utf-8;');
+  },
+
+  exportReportCsv: async (params: Omit<FilterQueryParams, 'status' | 'search'>): Promise<void> => {
+    const analytics = (await api.getAnalytics(params)) as any;
+    const header = ['Service', 'Quantity', 'Revenue (PKR)'];
+    const rows = (analytics.serviceBreakdown ?? []).map((r: any) =>
+      [r.serviceName, r.quantity, r.revenue].map(escapeCsv).join(',')
+    );
+    triggerDownload([header.join(','), ...rows].join('\n'), 'sakura-report.csv', 'text/csv;charset=utf-8;');
+  },
+
+  downloadBackup: async (): Promise<void> => {
+    const [{ services }, { sales }] = await Promise.all([
+      api.getServices(),
+      api.getSales({ preset: 'all' as DatePreset }),
+    ]);
+    const payload = { exportedAt: new Date().toISOString(), services, sales };
+    triggerDownload(JSON.stringify(payload, null, 2), 'sakura-backup.json', 'application/json');
+  },
 };
