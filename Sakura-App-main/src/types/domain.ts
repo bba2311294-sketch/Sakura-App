@@ -126,4 +126,15 @@ export interface SaleInput {
   clientRequestId?: string;
 }
 
-export type AppPage = 'dashboard' | 'services' | 'add-sale' | 'sales-history' | 'reports';
+export interface BookingRecord {
+  id: string | number;
+  client_name: string | null;
+  email: string | null;
+  phone: string | null;
+  service: string | null;
+  budget: string | number | null;
+  message: string | null;
+  created_at: string;
+}
+
+export type AppPage = 'dashboard' | 'services' | 'add-sale' | 'sales-history' | 'reports' | 'bookings';

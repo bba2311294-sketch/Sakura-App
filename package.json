@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build",
+    "build": "vite build Sakura-App-main --config Sakura-App-main/vite.config.ts",
     "start": "tsx server.ts",
-    "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "preview": "vite preview Sakura-App-main --config Sakura-App-main/vite.config.ts",
+    "clean": "rm -rf dist Sakura-App-main/dist server.js",
+    "lint": "tsc --noEmit -p Sakura-App-main/tsconfig.json"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

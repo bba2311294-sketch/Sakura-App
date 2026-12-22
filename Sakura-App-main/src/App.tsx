@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
   Briefcase,
+  CalendarCheck,
   CheckCircle2,
   Database,
   History,
@@ -17,6 +18,7 @@ import {
   PlusCircle,
   X,
 } from 'lucide-react';
+import { BookingsView } from './components/BookingsView';
 import { DashboardView } from './components/DashboardView';
 import { LoginScreen } from './components/LoginScreen';
 import { ReportsView } from './components/ReportsView';
@@ -46,6 +48,7 @@ const NAV_ITEMS: Array<{ id: AppPage; label: string; icon: typeof LayoutDashboar
   { id: 'add-sale', label: 'Add Sale', icon: PlusCircle },
   { id: 'sales-history', label: 'Sales History', icon: History },
   { id: 'reports', label: 'Reports', icon: BarChart3 },
+  { id: 'bookings', label: 'Bookings', icon: CalendarCheck },
 ];
 
 export default function App() {
@@ -545,6 +548,8 @@ export default function App() {
               onRetry={() => refreshAll(filters)}
             />
           )}
+
+          {page === 'bookings' && <BookingsView />}
         </div>
       </main>
     </div>

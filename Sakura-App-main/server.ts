@@ -787,6 +787,8 @@ async function startServer() {
   } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
+      root: __dirname,
+      configFile: path.resolve(__dirname, 'vite.config.ts'),
       server: { middlewareMode: true },
       appType: 'spa',
     });
@@ -794,7 +796,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Sakura Design Agency running on http://0.0.0.0:${PORT}`);
+    console.log(`Sakura Design Agency running on http://localhost:${PORT}`);
   });
 }
 
