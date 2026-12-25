@@ -295,7 +295,7 @@ export const api = {
       i.serviceId === targetId ||
       (i.serviceName ?? '').toLowerCase().includes(targetName)
     ) ||
-    (s.serviceName ?? '').toLowerCase().includes(targetName)
+    (s.notes ?? '').toLowerCase().includes(targetName)
   );
 }
 
