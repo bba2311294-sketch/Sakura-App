@@ -109,10 +109,12 @@ export function SalesHistoryView({
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-medium text-sakura-muted tabular-nums">
-            {sales.length} {sales.length === 1 ? 'record' : 'records'} shown ·{' '}
-            {formatPkr(completedRevenue)} completed revenue
-          </p>
+        <p className="text-base font-medium text-sakura-muted tabular-nums">
+  {sales.length} {sales.length === 1 ? 'record' : 'records'} shown ·{' '}
+  <span className="text-base font-semibold text-sakura-ink">
+    {formatPkr(completedRevenue)} completed revenue
+  </span>
+</p>
           <h1 className="mt-1 font-display text-2xl font-medium tracking-tight text-sakura-ink sm:text-3xl">
             Sales History
           </h1>
