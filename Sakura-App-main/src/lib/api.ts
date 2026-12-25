@@ -281,13 +281,21 @@ export const api = {
     let sales = (data ?? []).map(mapSale);
 
     if (params.serviceId && params.serviceId !== 'all') {
-  const target = params.serviceId.toLowerCase();
+  const targetId = params.serviceId;
+  const { data: svc } = await supabase
+    .from('services')
+    .select('name')
+    .eq('id', targetId)
+    .maybeSingle();
+
+  const targetName = (svc?.name ?? targetId).toLowerCase();
+
   sales = sales.filter((s: any) =>
     (s.items ?? []).some((i: any) =>
-      i.serviceId === params.serviceId ||
-      (i.serviceName ?? '').toLowerCase().includes(target)
+      i.serviceId === targetId ||
+      (i.serviceName ?? '').toLowerCase().includes(targetName)
     ) ||
-    (s.serviceName ?? '').toLowerCase().includes(target)
+    (s.serviceName ?? '').toLowerCase().includes(targetName)
   );
 }
 
