@@ -273,7 +273,7 @@ export const api = {
 
     if (range.from) query = query.gte('sale_date', range.from);
     if (range.to) query = query.lte('sale_date', range.to);
-    if (params.status && params.status !== 'all') query = query.eq('status', params.status);
+    if (params.status && params.status !== 'all') query = query.ilike('status', params.status);
 
     const { data, error } = await query;
     if (error) handleAuthError(error);
