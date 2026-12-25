@@ -204,9 +204,9 @@ export function SalesHistoryView({
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[920px] border-collapse text-left text-[12px]">
+              <table className="w-full min-w-[920px] border-collapse text-left text-[14px]">
                 <thead>
-                  <tr className="border-b border-sakura-border text-[12px] font-medium text-sakura-muted">
+                  <tr className="border-b border-sakura-border text-[14px] font-medium text-sakura-muted">
                     <th className="px-4 py-3.5 font-medium">Sale ID</th>
                     <th className="px-4 py-3.5 font-medium">Sale Date</th>
                     <th className="px-4 py-3.5 font-medium">Service Name</th>
@@ -221,10 +221,10 @@ export function SalesHistoryView({
                 <tbody className="divide-y divide-sakura-border">
                   {sales.map((sale) => (
                     <tr key={sale.id} className="align-top transition-colors hover:bg-sakura-blush/50">
-                      <td className="px-4 py-3.5 font-mono text-[12px] text-sakura-ink tabular-nums whitespace-nowrap">
+                      <td className="px-4 py-3.5 font-mono text-[14px] text-sakura-ink tabular-nums whitespace-nowrap">
                         {sale.saleNumber}
                       </td>
-                      <td className="px-4 py-3.5 text-[12px] text-sakura-muted tabular-nums whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-[14px] text-sakura-muted tabular-nums whitespace-nowrap">
                         {formatDisplayDate(sale.saleDate)}
                       </td>
                       <td className="px-4 py-3.5 text-sakura-ink">
@@ -236,32 +236,32 @@ export function SalesHistoryView({
                           ))}
                         </div>
                         {sale.notes && (
-                          <p className="mt-1 max-w-[260px] truncate text-[12px] text-sakura-muted">
+                          <p className="mt-1 max-w-[260px] truncate text-[14px] text-sakura-muted">
                             {sale.notes}
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-[12px] text-sakura-ink tabular-nums">
+                      <td className="px-4 py-3.5 text-right font-mono text-[14px] text-sakura-ink tabular-nums">
                         <div className="space-y-1">
                           {sale.items.map((item) => (
                             <div key={item.id}>{item.quantity}</div>
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-[12px] text-sakura-muted tabular-nums whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-right font-mono text-[14px] text-sakura-muted tabular-nums whitespace-nowrap">
                         <div className="space-y-1">
                           {sale.items.map((item) => (
                             <div key={item.id}>{formatPkr(item.unitPrice)}</div>
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-[12px] text-sakura-muted tabular-nums whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-right font-mono text-[14px] text-sakura-muted tabular-nums whitespace-nowrap">
                         {sale.discountAmount > 0 ? formatPkr(sale.discountAmount) : '—'}
                       </td>
                       <td className="px-4 py-3.5 text-right font-mono font-semibold text-sakura-ink tabular-nums whitespace-nowrap">
                         {formatPkr(sale.totalAmount)}
                       </td>
-                      <td className={`px-4 py-3.5 text-[12px] font-medium whitespace-nowrap ${statusTextClass(sale.status)}`}>
+                      <td className={`px-4 py-3.5 text-[14px] font-medium whitespace-nowrap ${statusTextClass(sale.status)}`}>
                         {sale.status}
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -269,7 +269,7 @@ export function SalesHistoryView({
                           <button
                             type="button"
                             onClick={() => onEditSale(sale)}
-                            className="inline-flex items-center gap-1 text-[12px] font-medium text-sakura-accent hover:underline"
+                            className="inline-flex items-center gap-1 text-[14px] font-medium text-sakura-accent hover:underline"
                           >
                             <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
                             Edit
@@ -278,7 +278,7 @@ export function SalesHistoryView({
                             <button
                               type="button"
                               onClick={() => setCancelTarget(sale)}
-                              className="inline-flex items-center gap-1 text-[12px] font-medium text-sakura-pending hover:underline"
+                              className="inline-flex items-center gap-1 text-[14px] font-medium text-sakura-pending hover:underline"
                               aria-label={`Cancel sale ${sale.saleNumber}`}
                             >
                               <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -288,7 +288,7 @@ export function SalesHistoryView({
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(sale)}
-                            className="inline-flex items-center gap-1 text-[12px] font-medium text-sakura-cancelled hover:underline"
+                            className="inline-flex items-center gap-1 text-[14px] font-medium text-sakura-cancelled hover:underline"
                             aria-label={`Delete sale ${sale.saleNumber}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -308,10 +308,10 @@ export function SalesHistoryView({
                 <li key={sale.id} className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="font-mono text-[12px] font-medium text-sakura-ink tabular-nums">
+                      <p className="font-mono text-[14px] font-medium text-sakura-ink tabular-nums">
                         {sale.saleNumber}
                       </p>
-                      <p className="mt-0.5 text-[12px] text-sakura-muted tabular-nums">
+                      <p className="mt-0.5 text-[14px] text-sakura-muted tabular-nums">
                         {formatDisplayDate(sale.saleDate)}
                         <span aria-hidden="true"> · </span>
                         <span className={`font-medium ${statusTextClass(sale.status)}`}>
@@ -324,7 +324,7 @@ export function SalesHistoryView({
                     </p>
                   </div>
 
-                  <ul className="mt-3 space-y-1 text-[12px] text-sakura-ink">
+                  <ul className="mt-3 space-y-1 text-[14px] text-sakura-ink">
                     {sale.items.map((item) => (
                       <li key={item.id} className="flex items-baseline justify-between gap-3">
                         <span className="truncate">
@@ -338,7 +338,7 @@ export function SalesHistoryView({
                   </ul>
 
                   {sale.discountAmount > 0 && (
-                    <p className="mt-2 text-[12px] text-sakura-muted tabular-nums">
+                    <p className="mt-2 text-[14px] text-sakura-muted tabular-nums">
                       Discount: {formatPkr(sale.discountAmount)}
                     </p>
                   )}
@@ -347,7 +347,7 @@ export function SalesHistoryView({
                     <button
                       type="button"
                       onClick={() => onEditSale(sale)}
-                      className="min-h-[38px] text-[12px] font-medium text-sakura-accent hover:underline"
+                      className="min-h-[38px] text-[14px] font-medium text-sakura-accent hover:underline"
                     >
                       Edit
                     </button>
@@ -355,7 +355,7 @@ export function SalesHistoryView({
                       <button
                         type="button"
                         onClick={() => setCancelTarget(sale)}
-                        className="min-h-[38px] text-[12px] font-medium text-sakura-pending hover:underline"
+                        className="min-h-[38px] text-[14px] font-medium text-sakura-pending hover:underline"
                       >
                         Cancel Sale
                       </button>
@@ -363,7 +363,7 @@ export function SalesHistoryView({
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(sale)}
-                      className="min-h-[38px] text-[12px] font-medium text-sakura-cancelled hover:underline"
+                      className="min-h-[38px] text-[14px] font-medium text-sakura-cancelled hover:underline"
                     >
                       Delete
                     </button>
