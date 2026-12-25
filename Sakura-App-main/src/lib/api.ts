@@ -281,10 +281,15 @@ export const api = {
     let sales = (data ?? []).map(mapSale);
 
     if (params.serviceId && params.serviceId !== 'all') {
-      sales = sales.filter((s: any) =>
-        (s.items ?? []).some((i: any) => i.serviceId === params.serviceId)
-      );
-    }
+  const target = params.serviceId.toLowerCase();
+  sales = sales.filter((s: any) =>
+    (s.items ?? []).some((i: any) =>
+      i.serviceId === params.serviceId ||
+      (i.serviceName ?? '').toLowerCase().includes(target)
+    ) ||
+    (s.serviceName ?? '').toLowerCase().includes(target)
+  );
+}
 
     if (params.search && params.search.trim()) {
       const q = params.search.trim().toLowerCase();
