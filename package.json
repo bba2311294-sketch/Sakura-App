@@ -9,7 +9,8 @@
     "start": "tsx server.ts",
     "preview": "vite preview Sakura-App-main --config Sakura-App-main/vite.config.ts",
     "clean": "rm -rf dist Sakura-App-main/dist server.js",
-    "lint": "tsc --noEmit -p Sakura-App-main/tsconfig.json"
+    "lint": "tsc --noEmit -p Sakura-App-main/tsconfig.json",
+    "typecheck": "tsc --noEmit -p Sakura-App-main/tsconfig.json"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

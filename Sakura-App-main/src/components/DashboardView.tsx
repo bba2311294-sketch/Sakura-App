@@ -349,9 +349,9 @@ export function DashboardView({
           </div>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[600px] border-collapse text-left text-[12px]">
               <thead>
-                <tr className="border-b border-sakura-border text-xs font-medium text-sakura-muted">
+                <tr className="border-b border-sakura-border text-[12px] font-medium text-sakura-muted">
                   <th className="py-2.5 pr-4 font-medium">Sale ID</th>
                   <th className="py-2.5 pr-4 font-medium">Date</th>
                   <th className="py-2.5 pr-4 font-medium">Services</th>
@@ -370,29 +370,29 @@ export function DashboardView({
                       : `${sale.items[0]?.serviceNameSnapshot ?? '—'} +${sale.items.length - 1} more`;
                   return (
                     <tr key={sale.id} className="transition-colors hover:bg-sakura-blush/50">
-                      <td className="py-3 pr-4 font-mono text-xs text-sakura-ink tabular-nums whitespace-nowrap">
+                      <td className="py-3 pr-4 font-mono text-[12px] text-sakura-ink tabular-nums whitespace-nowrap">
                         {sale.saleNumber}
                       </td>
-                      <td className="py-3 pr-4 text-xs text-sakura-muted tabular-nums whitespace-nowrap">
+                      <td className="py-3 pr-4 text-[12px] text-sakura-muted tabular-nums whitespace-nowrap">
                         {formatDisplayDate(sale.saleDate)}
                       </td>
                       <td className="py-3 pr-4 text-sakura-ink max-w-[240px] truncate">
                         {serviceLabel}
                       </td>
-                      <td className="py-3 pr-4 text-right font-mono text-xs text-sakura-ink tabular-nums">
+                      <td className="py-3 pr-4 text-right font-mono text-[12px] text-sakura-ink tabular-nums">
                         {totalQty}
                       </td>
                       <td className="py-3 pr-4 text-right font-mono font-medium text-sakura-ink tabular-nums whitespace-nowrap">
                         {formatPkr(sale.totalAmount)}
                       </td>
-                      <td className={`py-3 pr-4 text-xs font-medium whitespace-nowrap ${statusTextClass(sale.status)}`}>
+                      <td className={`py-3 pr-4 text-[12px] font-medium whitespace-nowrap ${statusTextClass(sale.status)}`}>
                         {sale.status}
                       </td>
                       <td className="py-3 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onEditSale(sale)}
-                          className="text-xs font-medium text-sakura-accent hover:underline"
+                          className="text-[12px] font-medium text-sakura-accent hover:underline"
                         >
                           Edit
                         </button>

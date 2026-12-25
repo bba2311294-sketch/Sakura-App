@@ -67,24 +67,18 @@ function getDateRange(params: Pick<FilterQueryParams, 'preset' | 'from' | 'to'>)
   switch (params.preset) {
     case 'today':
       return { from: today, to: today };
-    case 'last7': {
+    case 'week': {
       const start = new Date(dt);
       start.setUTCDate(start.getUTCDate() - 6);
       return { from: fmt(start), to: today };
     }
-    case 'last30': {
-      const start = new Date(dt);
-      start.setUTCDate(start.getUTCDate() - 29);
+    case 'year': {
+      const start = new Date(Date.UTC(y, 0, 1));
       return { from: fmt(start), to: today };
     }
-    case 'thisMonth': {
+    case 'month': {
       const start = new Date(Date.UTC(y, m - 1, 1));
       return { from: fmt(start), to: today };
-    }
-    case 'lastMonth': {
-      const start = new Date(Date.UTC(y, m - 2, 1));
-      const end = new Date(Date.UTC(y, m - 1, 0));
-      return { from: fmt(start), to: fmt(end) };
     }
     case 'custom':
       return { from: params.from, to: params.to };
@@ -166,6 +160,8 @@ export const api = {
       inMemoryToken = data.session.access_token;
     }
     return {
+      needsSetup: false,
+      envConfigured: true,
       isConfigured: true,
       hasOwner: true,
       isAuthenticated: Boolean(data.session),

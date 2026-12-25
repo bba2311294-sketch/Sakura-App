@@ -431,9 +431,9 @@ export function ReportsView({
                 Consistent with Sales History (discounts allocated proportionally)
               </p>
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[460px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[460px] border-collapse text-left text-[12px]">
                   <thead>
-                    <tr className="border-b border-sakura-border text-xs font-medium text-sakura-muted">
+                    <tr className="border-b border-sakura-border text-[12px] font-medium text-sakura-muted">
                       <th className="py-2.5 pr-4 font-medium">Service</th>
                       <th className="py-2.5 pr-4 font-medium">Status</th>
                       <th className="py-2.5 pr-4 text-right font-medium">Sales</th>
@@ -446,16 +446,16 @@ export function ReportsView({
                       <tr key={row.serviceId} className="hover:bg-sakura-blush/50">
                         <td className="py-3 pr-4 font-medium text-sakura-ink">{row.serviceName}</td>
                         <td
-                          className={`py-3 pr-4 text-xs font-medium ${
+                          className={`py-3 pr-4 text-[12px] font-medium ${
                             row.isActive ? 'text-sakura-completed' : 'text-sakura-muted'
                           }`}
                         >
                           {row.isActive ? 'Active' : 'Inactive'}
                         </td>
-                        <td className="py-3 pr-4 text-right font-mono text-xs text-sakura-ink tabular-nums">
+                        <td className="py-3 pr-4 text-right font-mono text-[12px] text-sakura-ink tabular-nums">
                           {row.salesCount}
                         </td>
-                        <td className="py-3 pr-4 text-right font-mono text-xs text-sakura-ink tabular-nums">
+                        <td className="py-3 pr-4 text-right font-mono text-[12px] text-sakura-ink tabular-nums">
                           {row.quantitySold}
                         </td>
                         <td className="py-3 text-right font-mono font-medium text-sakura-ink tabular-nums whitespace-nowrap">
