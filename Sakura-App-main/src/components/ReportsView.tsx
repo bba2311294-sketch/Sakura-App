@@ -81,7 +81,7 @@ export function ReportsView({
   const byService = analytics?.servicePerformance ?? [];
   const comparison = analytics?.comparison;
 
-  const hasAnyCompleted = (analytics?.summary.totalSales ?? 0) > 0;
+  const hasAnyCompleted = (analytics?.summary?.totalSales ?? 0) > 0;
 
   return (
     <div className="space-y-6">
