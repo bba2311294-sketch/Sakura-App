@@ -453,39 +453,92 @@ export const api = {
   getAnalytics: async (
     params: Omit<FilterQueryParams, 'status' | 'search'>
   ): Promise<AnalyticsResponse> => {
-    const { sales } = await api.getSales({ ...params, status: 'Completed' });
-    const totalRevenue = sales.reduce((sum: number, s: any) => sum + (s.totalAmount || 0), 0);
-    const totalSales = sales.length;
-    const averageOrderValue = totalSales > 0 ? Math.round((totalRevenue / totalSales) * 100) / 100 : 0;
+    const [{ sales: allSales }, { services }] = await Promise.all([
+      api.getSales({ ...params, status: 'all' }),
+      api.getServices(),
+    ]);
 
-    const byDate = new Map<string, { date: string; revenue: number; count: number }>();
-    const byService = new Map<string, { serviceId: string; serviceName: string; revenue: number; quantity: number }>();
+    const completedSales = allSales.filter((s: any) => s.status === 'Completed');
+    const pendingSales = allSales.filter((s: any) => s.status === 'Pending');
+    const cancelledSales = allSales.filter((s: any) => s.status === 'Cancelled');
 
-    for (const s of sales as any[]) {
-      const d = byDate.get(s.saleDate) ?? { date: s.saleDate, revenue: 0, count: 0 };
-      d.revenue += s.totalAmount;
-      d.count += 1;
-      byDate.set(s.saleDate, d);
+    const totalRevenue = completedSales.reduce((sum: number, s: any) => sum + (s.totalAmount || 0), 0);
+    const pendingAmount = pendingSales.reduce((sum: number, s: any) => sum + (s.totalAmount || 0), 0);
+    const totalSales = completedSales.length;
+    const averageSaleValue = totalSales > 0 ? Math.round((totalRevenue / totalSales) * 100) / 100 : 0;
+
+    let servicesSold = 0;
+    const byDate = new Map<string, number>();
+    const byMonth = new Map<string, number>();
+    const byYear = new Map<string, number>();
+    const byService = new Map<
+      string,
+      { serviceId: string; serviceName: string; revenue: number; quantitySold: number; salesIds: Set<string> }
+    >();
+
+    for (const s of completedSales as any[]) {
+      const dateStr = String(s.saleDate ?? '').slice(0, 10);
+      const monthStr = dateStr.slice(0, 7);
+      const yearStr = dateStr.slice(0, 4);
+
+      if (dateStr) byDate.set(dateStr, (byDate.get(dateStr) ?? 0) + s.totalAmount);
+      if (monthStr) byMonth.set(monthStr, (byMonth.get(monthStr) ?? 0) + s.totalAmount);
+      if (yearStr) byYear.set(yearStr, (byYear.get(yearStr) ?? 0) + s.totalAmount);
 
       for (const item of s.items ?? []) {
-        const svc = byService.get(item.serviceId) ?? {
-          serviceId: item.serviceId,
-          serviceName: item.serviceName,
+        servicesSold += item.quantity;
+        const key = item.serviceId || item.serviceName || 'unknown';
+        const svc = byService.get(key) ?? {
+          serviceId: key,
+          serviceName: item.serviceName || 'Design Service',
           revenue: 0,
-          quantity: 0,
+          quantitySold: 0,
+          salesIds: new Set<string>(),
         };
         svc.revenue += item.lineTotal;
-        svc.quantity += item.quantity;
-        byService.set(item.serviceId, svc);
+        svc.quantitySold += item.quantity;
+        svc.salesIds.add(s.id);
+        byService.set(key, svc);
       }
     }
 
+    const dailyRevenue = Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, revenue]) => ({ label, revenue }));
+
+    const monthlyRevenue = Array.from(byMonth.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, revenue]) => ({ label, revenue }));
+
+    const yearlyRevenue = Array.from(byYear.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, revenue]) => ({ label, revenue }));
+
+    const servicePerformance = Array.from(byService.values())
+      .map((s) => ({
+        serviceId: s.serviceId,
+        serviceName: s.serviceName,
+        revenue: s.revenue,
+        quantitySold: s.quantitySold,
+        salesCount: s.salesIds.size,
+      }))
+      .sort((a, b) => b.revenue - a.revenue);
+
     return {
-      totalRevenue,
-      totalSales,
-      averageOrderValue,
-      dailySeries: Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date)),
-      serviceBreakdown: Array.from(byService.values()).sort((a, b) => b.revenue - a.revenue),
+      summary: {
+        totalRevenue,
+        totalSales,
+        servicesSold,
+        averageSaleValue,
+        activeServices: services.filter((s) => s.isActive).length,
+        pendingSales: pendingSales.length,
+        pendingAmount,
+        cancelledSales: cancelledSales.length,
+      },
+      dailyRevenue,
+      monthlyRevenue,
+      yearlyRevenue,
+      servicePerformance,
     } as unknown as AnalyticsResponse;
   },
 
