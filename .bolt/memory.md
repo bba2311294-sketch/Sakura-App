@@ -13,8 +13,8 @@
 ## Visual design & UX direction
 
 - Headings use Poppins via `font-display` utility; typography centralized in a shared theme file — prefer global token changes over per-component class edits.
-- Table detail text standardized to 14px across all table views (Dashboard, Sales History, Reports, Services), including IDs, service names, dates, quantities, prices, totals, statuses, action links, and compact mobile sales details.
-- User has twice bumped detail text up (12→13px era bumps, then 12→14px), indicating a preference for comfortably readable sizes in dense table views.
+- Table detail text standardized to 16px across all table views (Dashboard, Sales History, Reports, Services), including IDs, service names, dates, quantities, prices, totals, statuses, action links, and compact mobile sales details.
+- User has repeatedly found small table text unacceptable: bumps at 12→13px, 12→14px, then 14→16px after saying "still small looking." Lesson: incremental changes (1–2px) are too subtle; make step changes large enough to be clearly visible, and verify visually via screenshot rather than assuming the class change landed.
 - Scope such size changes to table body cells and compact equivalents; don't change form controls, headings, or filters.
 - Treat tables and cards as shared reusable components so scale changes propagate; a few repeated class patterns remain and could use a focused cleanup.
 
@@ -26,5 +26,5 @@
 
 ## Open questions & assumptions
 
-- User may want further size adjustments after review; earlier small text was bumped 12→13px, 14→15px, so scope may differ per view.
+- User may still want larger text after reviewing the 16px change; possible that typography scale or base font size needs adjusting globally rather than per-view if dissatisfaction continues.
 - No `.bolt/prompt` exists yet; global instructions may be added there later.

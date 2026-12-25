@@ -364,9 +364,9 @@ export function ServicesView({ services, loading, onChanged }: ServicesViewProps
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-[14px]">
+              <table className="w-full border-collapse text-left text-[16px]">
                 <thead>
-                  <tr className="border-b border-sakura-border text-[14px] font-medium text-sakura-muted">
+                  <tr className="border-b border-sakura-border text-[16px] font-medium text-sakura-muted">
                     <th className="px-5 py-3.5 font-medium">Service Name</th>
                     <th className="px-5 py-3.5 font-medium">Description</th>
                     <th className="px-5 py-3.5 text-right font-medium">Current Price</th>
@@ -379,20 +379,20 @@ export function ServicesView({ services, loading, onChanged }: ServicesViewProps
                   {filteredServices.map((svc) => (
                     <tr key={svc.id} className="transition-colors hover:bg-sakura-blush/50">
                       <td className="px-5 py-4 font-medium text-sakura-ink">{svc.name}</td>
-                      <td className="max-w-[300px] truncate px-5 py-4 text-[14px] text-sakura-muted">
+                      <td className="max-w-[300px] truncate px-5 py-4 text-[16px] text-sakura-muted">
                         {svc.description || '—'}
                       </td>
                       <td className="px-5 py-4 text-right font-mono font-medium text-sakura-ink tabular-nums whitespace-nowrap">
                         {formatPkr(svc.currentPrice)}
                       </td>
                       <td
-                        className={`px-5 py-4 text-[14px] font-medium whitespace-nowrap ${
+                        className={`px-5 py-4 text-[16px] font-medium whitespace-nowrap ${
                           svc.isActive ? 'text-sakura-completed' : 'text-sakura-muted'
                         }`}
                       >
                         {svc.isActive ? 'Active' : 'Inactive'}
                       </td>
-                      <td className="px-5 py-4 text-[14px] text-sakura-muted tabular-nums whitespace-nowrap">
+                      <td className="px-5 py-4 text-[16px] text-sakura-muted tabular-nums whitespace-nowrap">
                         {formatDisplayDate(svc.updatedAt.slice(0, 10))}
                       </td>
                       <td className="px-5 py-4 text-right whitespace-nowrap">
@@ -400,7 +400,7 @@ export function ServicesView({ services, loading, onChanged }: ServicesViewProps
                           <button
                             type="button"
                             onClick={() => openEditForm(svc)}
-                            className="inline-flex items-center gap-1 text-[14px] font-medium text-sakura-accent hover:underline"
+                            className="inline-flex items-center gap-1 text-[16px] font-medium text-sakura-accent hover:underline"
                           >
                             <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
                             Edit
@@ -408,7 +408,7 @@ export function ServicesView({ services, loading, onChanged }: ServicesViewProps
                           <button
                             type="button"
                             onClick={() => setToggleTarget(svc)}
-                            className="inline-flex items-center gap-1 text-[14px] font-medium text-sakura-muted hover:text-sakura-ink"
+                            className="inline-flex items-center gap-1 text-[16px] font-medium text-sakura-muted hover:text-sakura-ink"
                           >
                             <Power className="h-3.5 w-3.5" aria-hidden="true" />
                             {svc.isActive ? 'Deactivate' : 'Reactivate'}
@@ -428,7 +428,7 @@ export function ServicesView({ services, loading, onChanged }: ServicesViewProps
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium text-sakura-ink">{svc.name}</p>
-                      <p className="mt-0.5 text-[14px] text-sakura-muted">
+                      <p className="mt-0.5 text-[16px] text-sakura-muted">
                         <span className={svc.isActive ? 'text-sakura-completed' : 'text-sakura-muted'}>
                           {svc.isActive ? 'Active' : 'Inactive'}
                         </span>
@@ -441,7 +441,7 @@ export function ServicesView({ services, loading, onChanged }: ServicesViewProps
                     </span>
                   </div>
                   {svc.description && (
-                    <p className="mt-2 text-[14px] leading-relaxed text-sakura-muted">
+                    <p className="mt-2 text-[16px] leading-relaxed text-sakura-muted">
                       {svc.description}
                     </p>
                   )}
@@ -449,14 +449,14 @@ export function ServicesView({ services, loading, onChanged }: ServicesViewProps
                     <button
                       type="button"
                       onClick={() => openEditForm(svc)}
-                      className="min-h-[38px] text-[14px] font-medium text-sakura-accent hover:underline"
+                      className="min-h-[38px] text-[16px] font-medium text-sakura-accent hover:underline"
                     >
                       Edit Service
                     </button>
                     <button
                       type="button"
                       onClick={() => setToggleTarget(svc)}
-                      className="min-h-[38px] text-[14px] font-medium text-sakura-muted hover:text-sakura-ink"
+                      className="min-h-[38px] text-[16px] font-medium text-sakura-muted hover:text-sakura-ink"
                     >
                       {svc.isActive ? 'Deactivate' : 'Reactivate'}
                     </button>
