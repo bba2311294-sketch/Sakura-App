@@ -372,4 +372,168 @@ export const api = {
       Math.round(computedItems.reduce((sum, i) => sum + i.line_total, 0) * 100) / 100;
     const discount = Math.min(
       subtotal,
-      Math.max(0, Number(p.discountAmount ?? p.discount_
+      Math.max(0, Number(p.discountAmount ?? p.discount_amount ?? 0))
+    );
+    const total = Math.round((subtotal - discount) * 100) / 100;
+
+    const saleNumber = `SAK-${Date.now().toString().slice(-6)}`;
+    const { data: saleRow, error: saleErr } = await supabase
+      .from('sales')
+      .insert({
+        sale_number: saleNumber,
+        sale_date: p.saleDate ?? p.sale_date ?? getTodayPKT(),
+        status: p.status ?? 'Completed',
+        subtotal_amount: subtotal,
+        discount_amount: discount,
+        total_amount: total,
+        notes: p.notes ?? '',
+        client_request_id: p.clientRequestId ?? p.client_request_id ?? null,
+      })
+      .select()
+      .single();
+
+    if (saleErr) {
+      if (saleErr.code === '23505' && (p.clientRequestId || p.client_request_id)) {
+        const { data: existing } = await supabase
+          .from('sales')
+          .select('*, sale_items(*)')
+          .eq('client_request_id', p.clientRequestId ?? p.client_request_id)
+          .single();
+        if (existing) {
+          return { sale: mapSale(existing), duplicatePrevented: true };
+        }
+      }
+      handleAuthError(saleErr);
+    }
+
+    const itemsToInsert = computedItems.map((ci) => ({ ...ci, sale_id: saleRow.id }));
+    const { data: insertedItems, error: itemsErr } = await supabase
+      .from('sale_items')
+      .insert(itemsToInsert)
+      .select();
+    if (itemsErr) handleAuthError(itemsErr);
+
+    return { sale: mapSale({ ...saleRow, sale_items: insertedItems ?? [] }) };
+  },
+
+  updateSale: async (id: string, payload: SaleInput): Promise<{ sale: Sale }> => {
+    const p = payload as any;
+    const rawItems: any[] = p.items ?? [];
+
+    const serviceIds = rawItems.map((i) => i.serviceId ?? i.service_id);
+    const { data: svcRows } = await supabase.from('services').select('*').in('id', serviceIds);
+    const svcMap = new Map((svcRows ?? []).map((s: any) => [s.id, s]));
+
+    const computedItems = rawItems.map((i) => {
+      const serviceId = i.serviceId ?? i.service_id;
+      const svc = svcMap.get(serviceId);
+      const unitPrice = Number(i.unitPrice ?? i.unit_price ?? svc?.current_price ?? 0);
+      const quantity = Number(i.quantity ?? 1);
+      const lineTotal = Math.round(unitPrice * quantity * 100) / 100;
+      return {
+        sale_id: id,
+        service_id: serviceId,
+        service_name_snapshot: i.serviceName ?? svc?.name ?? 'Design Service',
+        unit_price: unitPrice,
+        quantity,
+        line_total: lineTotal,
+      };
+    });
+
+    const subtotal =
+      Math.round(computedItems.reduce((sum, i) => sum + i.line_total, 0) * 100) / 100;
+    const discount = Math.min(
+      subtotal,
+      Math.max(0, Number(p.discountAmount ?? p.discount_amount ?? 0))
+    );
+    const total = Math.round((subtotal - discount) * 100) / 100;
+
+    const { data: saleRow, error: saleErr } = await supabase
+      .from('sales')
+      .update({
+        sale_date: p.saleDate ?? p.sale_date,
+        status: p.status,
+        subtotal_amount: subtotal,
+        discount_amount: discount,
+        total_amount: total,
+        notes: p.notes ?? '',
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (saleErr) handleAuthError(saleErr);
+
+    await supabase.from('sale_items').delete().eq('sale_id', id);
+    const { data: insertedItems, error: itemsErr } = await supabase
+      .from('sale_items')
+      .insert(computedItems)
+      .select();
+    if (itemsErr) handleAuthError(itemsErr);
+
+    return { sale: mapSale({ ...saleRow, sale_items: insertedItems ?? [] }) };
+  },
+
+  deleteSale: async (id: string): Promise<{ ok: boolean }> => {
+    const { error } = await supabase.from('sales').delete().eq('id', id);
+    if (error) handleAuthError(error);
+    return { ok: true };
+  },
+
+  getAnalytics: async (
+    params: Omit<FilterQueryParams, 'status' | 'search'>
+  ): Promise<AnalyticsResponse> => {
+    const [{ sales: allSales }, { services }] = await Promise.all([
+      api.getSales({ ...params, status: 'all' }),
+      api.getServices(),
+    ]);
+
+    const completedSales = allSales.filter((s: any) => s.status === 'Completed');
+    const pendingSales = allSales.filter((s: any) => s.status === 'Pending');
+    const cancelledSales = allSales.filter((s: any) => s.status === 'Cancelled');
+
+    const totalRevenue = completedSales.reduce((sum: number, s: any) => sum + (s.totalAmount || 0), 0);
+    const pendingAmount = pendingSales.reduce((sum: number, s: any) => sum + (s.totalAmount || 0), 0);
+    const totalSales = completedSales.length;
+    const averageSaleValue = totalSales > 0 ? Math.round((totalRevenue / totalSales) * 100) / 100 : 0;
+
+    let servicesSold = 0;
+    const byDate = new Map<string, number>();
+    const byMonth = new Map<string, number>();
+    const byYear = new Map<string, number>();
+    const byService = new Map<
+      string,
+      { serviceId: string; serviceName: string; revenue: number; quantitySold: number; salesIds: Set<string> }
+    >();
+
+    for (const s of completedSales as any[]) {
+      const dateStr = String(s.saleDate ?? '').slice(0, 10);
+      const monthStr = dateStr.slice(0, 7);
+      const yearStr = dateStr.slice(0, 4);
+
+      if (dateStr) byDate.set(dateStr, (byDate.get(dateStr) ?? 0) + s.totalAmount);
+      if (monthStr) byMonth.set(monthStr, (byMonth.get(monthStr) ?? 0) + s.totalAmount);
+      if (yearStr) byYear.set(yearStr, (byYear.get(yearStr) ?? 0) + s.totalAmount);
+
+      for (const item of s.items ?? []) {
+        servicesSold += item.quantity;
+        const key = item.serviceId || item.serviceName || 'unknown';
+        const svc = byService.get(key) ?? {
+          serviceId: key,
+          serviceName: item.serviceName || 'Design Service',
+          revenue: 0,
+          quantitySold: 0,
+          salesIds: new Set<string>(),
+        };
+        svc.revenue += item.lineTotal;
+        svc.quantitySold += item.quantity;
+        svc.salesIds.add(s.id);
+        byService.set(key, svc);
+      }
+    }
+
+    const dailyRevenue = Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, revenue]) => ({ label, revenue }));
+
+    const monthlyRevenue = Array.from(byMonth.entries())
+      .sort(([a],
