@@ -539,10 +539,6 @@ export const api = {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([label, revenue]) => ({ label, revenue }));
 
-    const monthlyRevenue = Array.from(byMonth.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([label, revenue]) => ({ label, revenue }));
-
     const yearlyRevenue = Array.from(byYear.entries())
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([label, revenue]) => ({ label, revenue }));
