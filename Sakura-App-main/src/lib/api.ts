@@ -536,4 +536,105 @@ export const api = {
       .map(([label, revenue]) => ({ label, revenue }));
 
     const monthlyRevenue = Array.from(byMonth.entries())
-      .sort(([a],
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, revenue]) => ({ label, revenue }));
+
+    const monthlyRevenue = Array.from(byMonth.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, revenue]) => ({ label, revenue }));
+
+    const yearlyRevenue = Array.from(byYear.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, revenue]) => ({ label, revenue }));
+
+    const servicePerformance = Array.from(byService.values())
+      .map((s) => ({
+        serviceId: s.serviceId,
+        serviceName: s.serviceName,
+        revenue: s.revenue,
+        quantitySold: s.quantitySold,
+        salesCount: s.salesIds.size,
+      }))
+      .sort((a, b) => b.revenue - a.revenue);
+
+    return {
+      summary: {
+        totalRevenue,
+        totalSales,
+        servicesSold,
+        averageSaleValue,
+        activeServices: services.filter((s) => s.isActive).length,
+        pendingSales: pendingSales.length,
+        pendingAmount,
+        cancelledSales: cancelledSales.length,
+      },
+      dailyRevenue,
+      monthlyRevenue,
+      yearlyRevenue,
+      servicePerformance,
+    } as unknown as AnalyticsResponse;
+  },
+
+  exportSalesCsv: async (params: FilterQueryParams): Promise<void> => {
+    const { sales } = await api.getSales(params);
+    const header = [
+      'Sale ID',
+      'Quote #',
+      'Date',
+      'Service Name',
+      'Qty',
+      'Unit Price (PKR)',
+      'Add-on',
+      'Add-on Price (PKR)',
+      'Discount (PKR)',
+      'Tax (PKR)',
+      'Total (PKR)',
+      'Status',
+    ];
+    const rows = (sales as any[]).map((s) =>
+      [
+        s.saleNumber,
+        s.quoteNumber ?? '',
+        String(s.saleDate ?? '').slice(0, 10),
+        s.serviceName ?? '',
+        s.quantity ?? 1,
+        s.unitPrice ?? 0,
+        s.addonName ?? '',
+        s.addonPrice ?? 0,
+        s.discountAmount ?? 0,
+        s.tax ?? 0,
+        s.totalAmount ?? 0,
+        s.status,
+      ]
+        .map(escapeCsv)
+        .join(',')
+    );
+    triggerDownload(
+      [header.join(','), ...rows].join('\n'),
+      'sakura-sales.csv',
+      'text/csv;charset=utf-8;'
+    );
+  },
+
+  exportReportCsv: async (params: Omit<FilterQueryParams, 'status' | 'search'>): Promise<void> => {
+    const analytics = (await api.getAnalytics(params)) as any;
+    const header = ['Service', 'Quantity', 'Revenue (PKR)'];
+    const rows = (analytics.serviceBreakdown ?? []).map((r: any) =>
+      [r.serviceName, r.quantity, r.revenue].map(escapeCsv).join(',')
+    );
+    triggerDownload(
+      [header.join(','), ...rows].join('\n'),
+      'sakura-report.csv',
+      'text/csv;charset=utf-8;'
+    );
+  },
+
+  downloadBackup: async (): Promise<void> => {
+    const [{ services }, { sales }] = await Promise.all([
+      api.getServices(),
+      api.getSales({ preset: 'all' as DatePreset }),
+    ]);
+    const payload = { exportedAt: new Date().toISOString(), services, sales };
+    triggerDownload(JSON.stringify(payload, null, 2), 'sakura-backup.json', 'application/json');
+  },
+};
