@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Download, Edit2, Plus, Trash2, XCircle } from 'lucide-react';
 import type { Sale, Service } from '../types/domain';
 import { api, ApiError, type FilterQueryParams } from '../lib/api';
-import { formatDisplayDate, formatPkr } from '../utils/format';
+import { formatPkr } from '../utils/format';
 import { ConfirmModal } from './ConfirmModal';
 import { FilterBar } from './FilterBar';
 
@@ -18,6 +18,66 @@ interface SalesHistoryViewProps {
   onEditSale: (sale: Sale) => void;
   onChanged: (message: string) => Promise<void>;
   onRetry: () => void;
+}
+
+// Helper to handle snake_case or camelCase fields returned by Supabase/API
+function getSaleDisplay(sale: Sale) {
+  const s = sale as Sale & Record<string, any>;
+
+  const saleId = s.saleNumber || s.id.slice(0, 8);
+  const rawDate = s.saleDate ?? s.sale_date ?? '';
+  const saleDate = rawDate ? String(rawDate).slice(0, 10) : '—';
+
+  const quoteNumber = s.quoteNumber ?? s.quote_number ?? '—';
+
+  const rawServiceName =
+    s.serviceName ??
+    s.service_name ??
+    (s.items?.length ? s.items.map((i: any) => i.serviceNameSnapshot).join(', ') : '') ??
+    '';
+  const serviceName = rawServiceName.replace(/^Quote\s+SQ-\d+\s*\|\s*/i, '').trim() || '—';
+
+  const qty = Number(
+    s.quantity ??
+      (s.items?.length ? s.items.reduce((acc: number, i: any) => acc + Number(i.quantity || 0), 0) : 1)
+  );
+
+  const unitPrice = Number(
+    s.unitPrice ??
+      s.unit_price ??
+      (s.items?.length ? s.items[0].unitPrice : 0)
+  );
+
+  const addonName = s.addonName ?? s.addon_name ?? '';
+  const addonPrice = Number(s.addonPrice ?? s.addon_price ?? 0);
+
+  const discount = Number(s.discountAmount ?? s.discount ?? 0);
+  const tax = Number(s.tax ?? 0);
+
+  const hasNewPricing =
+    s.unit_price !== undefined ||
+    s.unitPrice !== undefined ||
+    s.addon_price !== undefined ||
+    s.addonPrice !== undefined ||
+    s.tax !== undefined;
+
+  const totalAmount = hasNewPricing
+    ? unitPrice * qty + addonPrice - discount + tax
+    : Number(s.totalAmount ?? s.total_amount ?? 0);
+
+  return {
+    saleId,
+    quoteNumber,
+    saleDate,
+    serviceName,
+    qty,
+    unitPrice,
+    addonName,
+    addonPrice,
+    discount,
+    tax,
+    totalAmount,
+  };
 }
 
 export function SalesHistoryView({
@@ -63,7 +123,7 @@ export function SalesHistoryView({
     setActionError(null);
     try {
       await api.deleteSale(deleteTarget.id);
-      const label = deleteTarget.saleNumber;
+      const label = deleteTarget.saleNumber || deleteTarget.id.slice(0, 8);
       setDeleteTarget(null);
       await onChanged(`Deleted sale ${label}. All totals and charts updated.`);
     } catch (err) {
@@ -90,7 +150,7 @@ export function SalesHistoryView({
           quantity: item.quantity,
         })),
       });
-      const label = cancelTarget.saleNumber;
+      const label = cancelTarget.saleNumber || cancelTarget.id.slice(0, 8);
       setCancelTarget(null);
       await onChanged(`Marked sale ${label} as Cancelled. Excluded from revenue calculations.`);
     } catch (err) {
@@ -103,18 +163,21 @@ export function SalesHistoryView({
 
   // Summary strip for currently visible completed sales
   const completedInView = sales.filter((s) => s.status === 'Completed');
-  const completedRevenue = completedInView.reduce((acc, s) => acc + s.totalAmount, 0);
+  const completedRevenue = completedInView.reduce(
+    (acc, s) => acc + getSaleDisplay(s).totalAmount,
+    0
+  );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-        <p className="text-base font-medium text-sakura-muted tabular-nums">
-  {sales.length} {sales.length === 1 ? 'record' : 'records'} shown ·{' '}
-  <span className="text-base font-semibold text-sakura-ink">
-    {formatPkr(completedRevenue)} completed revenue
-  </span>
-</p>
+          <p className="text-base font-medium text-sakura-muted tabular-nums">
+            {sales.length} {sales.length === 1 ? 'record' : 'records'} shown ·{' '}
+            <span className="text-base font-semibold text-sakura-ink">
+              {formatPkr(completedRevenue)} completed revenue
+            </span>
+          </p>
           <h1 className="mt-1 font-display text-2xl font-medium tracking-tight text-sakura-ink sm:text-3xl">
             Sales History
           </h1>
@@ -204,172 +267,193 @@ export function SalesHistoryView({
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[920px] border-collapse text-left text-[16px]">
+              <table className="w-full min-w-[1100px] border-collapse text-left text-[15px]">
                 <thead>
-                  <tr className="border-b border-sakura-border text-[16px] font-medium text-sakura-muted">
-                    <th className="px-4 py-3.5 font-medium">Sale ID</th>
-                    <th className="px-4 py-3.5 font-medium">Sale Date</th>
+                  <tr className="border-b border-sakura-border text-[15px] font-medium text-sakura-muted">
+                    <th className="px-4 py-3.5 font-medium whitespace-nowrap">Sale ID</th>
+                    <th className="px-4 py-3.5 font-medium whitespace-nowrap">Quote #</th>
+                    <th className="px-4 py-3.5 font-medium whitespace-nowrap">Sale Date</th>
                     <th className="px-4 py-3.5 font-medium">Service Name</th>
-                    <th className="px-4 py-3.5 text-right font-medium">Qty</th>
-                    <th className="px-4 py-3.5 text-right font-medium">Unit Price</th>
-                    <th className="px-4 py-3.5 text-right font-medium">Discount</th>
-                    <th className="px-4 py-3.5 text-right font-medium">Total</th>
-                    <th className="px-4 py-3.5 font-medium">Status</th>
-                    <th className="px-4 py-3.5 text-right font-medium">Actions</th>
+                    <th className="px-4 py-3.5 text-right font-medium whitespace-nowrap">Qty</th>
+                    <th className="px-4 py-3.5 text-right font-medium whitespace-nowrap">Unit Price</th>
+                    <th className="px-4 py-3.5 font-medium whitespace-nowrap">Add-on</th>
+                    <th className="px-4 py-3.5 text-right font-medium whitespace-nowrap">Discount</th>
+                    <th className="px-4 py-3.5 text-right font-medium whitespace-nowrap">Tax</th>
+                    <th className="px-4 py-3.5 text-right font-medium whitespace-nowrap">Total</th>
+                    <th className="px-4 py-3.5 font-medium whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3.5 text-right font-medium whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-sakura-border">
-                  {sales.map((sale) => (
-                    <tr key={sale.id} className="align-top transition-colors hover:bg-sakura-blush/50">
-                      <td className="px-4 py-3.5 font-mono text-[16px] text-sakura-ink tabular-nums whitespace-nowrap">
-                        {sale.saleNumber}
-                      </td>
-                      <td className="px-4 py-3.5 text-[16px] text-sakura-muted tabular-nums whitespace-nowrap">
-                        {formatDisplayDate(sale.saleDate)}
-                      </td>
-                      <td className="px-4 py-3.5 text-sakura-ink">
-                        <div className="space-y-1">
-                          {sale.items.map((item) => (
-                            <div key={item.id} className="leading-snug">
-                              {item.serviceNameSnapshot}
+                  {sales.map((sale) => {
+                    const row = getSaleDisplay(sale);
+                    return (
+                      <tr key={sale.id} className="align-top transition-colors hover:bg-sakura-blush/50">
+                        <td className="px-4 py-3.5 font-mono text-sakura-ink tabular-nums whitespace-nowrap">
+                          {row.saleId}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-sakura-ink tabular-nums whitespace-nowrap">
+                          {row.quoteNumber}
+                        </td>
+                        <td className="px-4 py-3.5 text-sakura-muted tabular-nums whitespace-nowrap">
+                          {row.saleDate}
+                        </td>
+                        <td className="px-4 py-3.5 text-sakura-ink">
+                          <div className="leading-snug">{row.serviceName}</div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-sakura-ink tabular-nums whitespace-nowrap">
+                          {row.qty}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-sakura-muted tabular-nums whitespace-nowrap">
+                          {formatPkr(row.unitPrice)}
+                        </td>
+                        <td className="px-4 py-3.5 text-sakura-ink whitespace-nowrap">
+                          {row.addonName || row.addonPrice > 0 ? (
+                            <div className="leading-snug">
+                              <div>{row.addonName || 'Add-on'}</div>
+                              {row.addonPrice > 0 && (
+                                <div className="font-mono text-sm text-sakura-muted tabular-nums">
+                                  {formatPkr(row.addonPrice)}
+                                </div>
+                              )}
                             </div>
-                          ))}
-                        </div>
-                        {sale.notes && (
-                          <p className="mt-1 max-w-[260px] truncate text-[16px] text-sakura-muted">
-                            {sale.notes}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-[16px] text-sakura-ink tabular-nums">
-                        <div className="space-y-1">
-                          {sale.items.map((item) => (
-                            <div key={item.id}>{item.quantity}</div>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-[16px] text-sakura-muted tabular-nums whitespace-nowrap">
-                        <div className="space-y-1">
-                          {sale.items.map((item) => (
-                            <div key={item.id}>{formatPkr(item.unitPrice)}</div>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-[16px] text-sakura-muted tabular-nums whitespace-nowrap">
-                        {sale.discountAmount > 0 ? formatPkr(sale.discountAmount) : '—'}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono font-semibold text-sakura-ink tabular-nums whitespace-nowrap">
-                        {formatPkr(sale.totalAmount)}
-                      </td>
-                      <td className={`px-4 py-3.5 text-[16px] font-medium whitespace-nowrap ${statusTextClass(sale.status)}`}>
-                        {sale.status}
-                      </td>
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => onEditSale(sale)}
-                            className="inline-flex items-center gap-1 text-[16px] font-medium text-sakura-accent hover:underline"
-                          >
-                            <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Edit
-                          </button>
-                          {sale.status !== 'Cancelled' && (
+                          ) : (
+                            <span className="text-sakura-muted">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-sakura-muted tabular-nums whitespace-nowrap">
+                          {row.discount > 0 ? formatPkr(row.discount) : '—'}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-sakura-muted tabular-nums whitespace-nowrap">
+                          {row.tax > 0 ? formatPkr(row.tax) : '—'}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-sakura-ink tabular-nums whitespace-nowrap">
+                          {formatPkr(row.totalAmount)}
+                        </td>
+                        <td className={`px-4 py-3.5 font-medium whitespace-nowrap ${statusTextClass(sale.status)}`}>
+                          {sale.status}
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2.5">
                             <button
                               type="button"
-                              onClick={() => setCancelTarget(sale)}
-                              className="inline-flex items-center gap-1 text-[16px] font-medium text-sakura-pending hover:underline"
-                              aria-label={`Cancel sale ${sale.saleNumber}`}
+                              onClick={() => onEditSale(sale)}
+                              className="inline-flex items-center gap-1 font-medium text-sakura-accent hover:underline"
                             >
-                              <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                              Cancel
+                              <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Edit
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(sale)}
-                            className="inline-flex items-center gap-1 text-[16px] font-medium text-sakura-cancelled hover:underline"
-                            aria-label={`Delete sale ${sale.saleNumber}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            {sale.status !== 'Cancelled' && (
+                              <button
+                                type="button"
+                                onClick={() => setCancelTarget(sale)}
+                                className="inline-flex items-center gap-1 font-medium text-sakura-pending hover:underline"
+                                aria-label={`Cancel sale ${row.saleId}`}
+                              >
+                                <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                Cancel
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(sale)}
+                              className="inline-flex items-center gap-1 font-medium text-sakura-cancelled hover:underline"
+                              aria-label={`Delete sale ${row.saleId}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {/* Mobile / Tablet Stacked Ledger */}
             <ul className="divide-y divide-sakura-border lg:hidden">
-              {sales.map((sale) => (
-                <li key={sale.id} className="p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-[16px] font-medium text-sakura-ink tabular-nums">
-                        {sale.saleNumber}
-                      </p>
-                      <p className="mt-0.5 text-[16px] text-sakura-muted tabular-nums">
-                        {formatDisplayDate(sale.saleDate)}
-                        <span aria-hidden="true"> · </span>
-                        <span className={`font-medium ${statusTextClass(sale.status)}`}>
-                          {sale.status}
-                        </span>
+              {sales.map((sale) => {
+                const row = getSaleDisplay(sale);
+                return (
+                  <li key={sale.id} className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-mono text-[15px] font-medium text-sakura-ink tabular-nums">
+                          {row.saleId}
+                          {row.quoteNumber !== '—' && (
+                            <span className="ml-2 text-sakura-muted">({row.quoteNumber})</span>
+                          )}
+                        </p>
+                        <p className="mt-0.5 text-[15px] text-sakura-muted tabular-nums">
+                          {row.saleDate}
+                          <span aria-hidden="true"> · </span>
+                          <span className={`font-medium ${statusTextClass(sale.status)}`}>
+                            {sale.status}
+                          </span>
+                        </p>
+                      </div>
+                      <p className="font-mono text-base font-semibold text-sakura-ink tabular-nums whitespace-nowrap">
+                        {formatPkr(row.totalAmount)}
                       </p>
                     </div>
-                    <p className="font-mono text-base font-semibold text-sakura-ink tabular-nums whitespace-nowrap">
-                      {formatPkr(sale.totalAmount)}
-                    </p>
-                  </div>
 
-                  <ul className="mt-3 space-y-1 text-[16px] text-sakura-ink">
-                    {sale.items.map((item) => (
-                      <li key={item.id} className="flex items-baseline justify-between gap-3">
+                    <div className="mt-3 space-y-1 text-[15px] text-sakura-ink">
+                      <div className="flex items-baseline justify-between gap-3">
                         <span className="truncate">
-                          {item.serviceNameSnapshot} × {item.quantity}
+                          {row.serviceName} × {row.qty}
                         </span>
                         <span className="font-mono text-sakura-muted tabular-nums whitespace-nowrap">
-                          {formatPkr(item.unitPrice)} each
+                          {formatPkr(row.unitPrice)}
                         </span>
-                      </li>
-                    ))}
-                  </ul>
+                      </div>
+                      {(row.addonName || row.addonPrice > 0) && (
+                        <div className="flex items-baseline justify-between gap-3 text-sakura-muted">
+                          <span className="truncate">Add-on: {row.addonName || 'Add-on'}</span>
+                          <span className="font-mono tabular-nums whitespace-nowrap">
+                            {formatPkr(row.addonPrice)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
 
-                  {sale.discountAmount > 0 && (
-                    <p className="mt-2 text-[16px] text-sakura-muted tabular-nums">
-                      Discount: {formatPkr(sale.discountAmount)}
-                    </p>
-                  )}
+                    {(row.discount > 0 || row.tax > 0) && (
+                      <p className="mt-2 text-[14px] text-sakura-muted tabular-nums">
+                        {row.discount > 0 && `Discount: ${formatPkr(row.discount)}`}
+                        {row.discount > 0 && row.tax > 0 && ' · '}
+                        {row.tax > 0 && `Tax: ${formatPkr(row.tax)}`}
+                      </p>
+                    )}
 
-                  <div className="mt-3 flex flex-wrap items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={() => onEditSale(sale)}
-                      className="min-h-[38px] text-[16px] font-medium text-sakura-accent hover:underline"
-                    >
-                      Edit
-                    </button>
-                    {sale.status !== 'Cancelled' && (
+                    <div className="mt-3 flex flex-wrap items-center gap-4">
                       <button
                         type="button"
-                        onClick={() => setCancelTarget(sale)}
-                        className="min-h-[38px] text-[16px] font-medium text-sakura-pending hover:underline"
+                        onClick={() => onEditSale(sale)}
+                        className="min-h-[38px] text-[15px] font-medium text-sakura-accent hover:underline"
                       >
-                        Cancel Sale
+                        Edit
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(sale)}
-                      className="min-h-[38px] text-[16px] font-medium text-sakura-cancelled hover:underline"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </li>
-              ))}
+                      {sale.status !== 'Cancelled' && (
+                        <button
+                          type="button"
+                          onClick={() => setCancelTarget(sale)}
+                          className="min-h-[38px] text-[15px] font-medium text-sakura-pending hover:underline"
+                        >
+                          Cancel Sale
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(sale)}
+                        className="min-h-[38px] text-[15px] font-medium text-sakura-cancelled hover:underline"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}
@@ -377,7 +461,7 @@ export function SalesHistoryView({
 
       <ConfirmModal
         open={Boolean(cancelTarget)}
-        title={`Cancel ${cancelTarget?.saleNumber ?? 'sale'}?`}
+        title={`Cancel ${cancelTarget?.saleNumber ?? cancelTarget?.id.slice(0, 8) ?? 'sale'}?`}
         description="This sale will remain in your history marked as Cancelled and will be excluded from revenue and performance reports."
         confirmLabel="Cancel Sale"
         tone="danger"
@@ -388,7 +472,7 @@ export function SalesHistoryView({
 
       <ConfirmModal
         open={Boolean(deleteTarget)}
-        title={`Delete ${deleteTarget?.saleNumber ?? 'sale'} permanently?`}
+        title={`Delete ${deleteTarget?.saleNumber ?? deleteTarget?.id.slice(0, 8) ?? 'sale'} permanently?`}
         description="This permanently removes the transaction and all associated service line items. Dashboard figures and reports will recalculate immediately."
         confirmLabel="Delete Permanently"
         tone="danger"
